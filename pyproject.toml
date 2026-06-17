@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tempconv-cli"
+version = "0.1.0"
+description = "Convert temperatures between Celsius, Fahrenheit and Kelvin from the command line."
+authors = [{ name = "lad914" }]
+requires-python = ">=3.9"
+license = { text = "MIT" }
+
+[project.scripts]
+tempconv = "tempconv:main"
+
+[tool.setuptools]
+py-modules = ["tempconv"]
