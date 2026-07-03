@@ -1,4 +1,4 @@
-"""Core temperature parsing and conversion helpers.
+"""Convert temperatures between Celsius, Fahrenheit and Kelvin.
 
 Parsing, conversion and formatting live in plain functions so the command
 line layer stays a thin wrapper and the behaviour is easy to test.
@@ -6,7 +6,10 @@ line layer stays a thin wrapper and the behaviour is easy to test.
 
 from __future__ import annotations
 
+import argparse
+import json
 import re
+import sys
 
 UNIT_NAMES = {"C": "Celsius", "F": "Fahrenheit", "K": "Kelvin"}
 
@@ -81,3 +84,77 @@ def format_value(value: float, precision: int) -> str:
     if "." in text:
         text = text.rstrip("0").rstrip(".")
     return text
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="tempconv",
+        description="Convert temperatures between Celsius, Fahrenheit and Kelvin.",
+    )
+    parser.add_argument(
+        "temperatures",
+        nargs="+",
+        metavar="TEMP",
+        help="values such as 21C, 98.6F or 300K",
+    )
+    parser.add_argument(
+        "--to",
+        "-t",
+        default="C",
+        metavar="UNIT",
+        help="target unit: C, F or K (default: C)",
+    )
+    parser.add_argument(
+        "--precision",
+        "-p",
+        type=int,
+        default=2,
+        metavar="N",
+        help="decimal places kept in the output (default: 2)",
+    )
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="print one JSON object per input value",
+    )
+    return parser
+
+
+def run(argv=None, stream=None) -> int:
+    """Run the converter and return the process exit code."""
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    out = sys.stdout if stream is None else stream
+    try:
+        target = normalise_unit(args.to)
+    except ConversionError as exc:
+        parser.error(str(exc))
+
+    status = 0
+    for text in args.temperatures:
+        try:
+            value, unit = parse_temperature(text)
+            result = convert(value, unit, target)
+            formatted = format_value(result, args.precision)
+        except ConversionError as exc:
+            print(f"tempconv: {exc}", file=sys.stderr)
+            status = 1
+            continue
+        if args.json:
+            payload = {
+                "input": text.strip(),
+                "value": round(result, args.precision),
+                "unit": target,
+            }
+            out.write(json.dumps(payload) + "\n")
+        else:
+            out.write(f"{formatted}{target}\n")
+    return status
+
+
+def main() -> None:
+    raise SystemExit(run())
+
+
+if __name__ == "__main__":
+    main()
